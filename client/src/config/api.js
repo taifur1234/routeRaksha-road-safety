@@ -1,4 +1,5 @@
 const LOCAL_API_URL = "http://localhost:5000";
+const USE_REMOTE_API_LOCALLY = import.meta.env.VITE_USE_REMOTE_API === "true";
 
 function stripTrailingSlash(value) {
   return String(value || "").trim().replace(/\/+$/, "");
@@ -25,12 +26,12 @@ function getApiBaseUrl() {
 
   const isLocalApp = isLocalHostname(window.location.hostname);
 
-  if (configuredUrl && (isLocalApp || !pointsToLocalhost(configuredUrl))) {
-    return configuredUrl;
+  if (isLocalApp) {
+    return configuredUrl && USE_REMOTE_API_LOCALLY ? configuredUrl : "";
   }
 
-  if (isLocalApp) {
-    return LOCAL_API_URL;
+  if (configuredUrl && !pointsToLocalhost(configuredUrl)) {
+    return configuredUrl;
   }
 
   return "";

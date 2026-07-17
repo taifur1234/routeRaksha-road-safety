@@ -13,6 +13,7 @@ const AuthContext = createContext(null);
 const SESSION_KEY = "routeRakshaSession";
 const POPUP_BLOCKED_CODES = new Set([
   "auth/cancelled-popup-request",
+  "auth/network-request-failed",
   "auth/operation-not-supported-in-this-environment",
   "auth/popup-blocked",
 ]);
@@ -24,6 +25,10 @@ function googleAuthMessage(error) {
 
   if (error?.code === "auth/unauthorized-domain") {
     return "Google login is not allowed for this deployed domain. Add this site URL in Firebase Authentication authorized domains.";
+  }
+
+  if (error?.code === "auth/network-request-failed") {
+    return "Google login could not reach Firebase. Check your internet connection and make sure this site domain is added in Firebase Authentication authorized domains.";
   }
 
   return error?.message || "Google login failed. Please try again.";
@@ -210,8 +215,15 @@ function AuthProvider({ children }) {
       return finishGoogleLogin(result.user);
     } catch (error) {
       if (POPUP_BLOCKED_CODES.has(error.code)) {
-        await signInWithRedirect(auth, googleProvider);
-        return { ok: true, redirecting: true };
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return { ok: true, redirecting: true };
+        } catch (redirectError) {
+          return {
+            ok: false,
+            message: googleAuthMessage(redirectError),
+          };
+        }
       }
 
       return {
