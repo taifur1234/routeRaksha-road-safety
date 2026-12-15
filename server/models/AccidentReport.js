@@ -77,7 +77,6 @@ const accidentReportSchema = new mongoose.Schema(
       type: String,
       default: "",
       trim: true,
-      index: true,
     },
     sourceUrl: {
       type: String,
@@ -162,8 +161,9 @@ accidentReportSchema.index({ reporterEmail: 1, createdAt: -1 });
 accidentReportSchema.index(
   { sourceId: 1 },
   {
+    name: "sourceId_unique_partial",
     unique: true,
-    partialFilterExpression: { sourceId: { $type: "string", $ne: "" } },
+    partialFilterExpression: { sourceId: { $type: "string", $gt: "" } },
   },
 );
 

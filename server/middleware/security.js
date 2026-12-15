@@ -44,10 +44,14 @@ function requestSanitizer(req, res, next) {
   const sanitizedQuery = sanitizeValue(req.query);
   const sanitizedParams = sanitizeValue(req.params);
 
-  Object.keys(req.query || {}).forEach((key) => {
-    delete req.query[key];
+  // Express 5 exposes req.query as a getter that re-parses the URL on every access,
+  // so define an own property on req to make the sanitized query stick.
+  Object.defineProperty(req, "query", {
+    value: sanitizedQuery,
+    writable: true,
+    enumerable: true,
+    configurable: true,
   });
-  Object.assign(req.query, sanitizedQuery);
 
   Object.keys(req.params || {}).forEach((key) => {
     delete req.params[key];
@@ -80,7 +84,9 @@ function corsOptions() {
         return callback(null, true);
       }
 
-      return callback(new Error("Origin is not allowed by CORS."));
+      const error = new Error("Origin is not allowed by CORS.");
+      error.statusCode = 403;
+      return callback(error);
     },
     credentials: true,
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],

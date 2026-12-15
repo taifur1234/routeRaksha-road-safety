@@ -1,4 +1,4 @@
-const DEFAULT_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_MODEL = "openai/gpt-oss-120b";
 
 async function requestGroq({ apiKey, model, messages }) {
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -17,16 +17,30 @@ async function requestGroq({ apiKey, model, messages }) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data?.error?.message || "Groq request failed.");
+    const error = new Error(data?.error?.message || "Groq request failed.");
+    error.statusCode = response.status;
+    error.code = data?.error?.code || "";
+    throw error;
   }
 
   return data;
 }
 
+function isUnavailableModelError(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return (
+    error?.code === "model_not_found" ||
+    error?.code === "model_decommissioned" ||
+    message.includes("does not exist") ||
+    message.includes("decommissioned") ||
+    message.includes("do not have access")
+  );
+}
+
 async function sendChatMessage(req, res) {
   const { messages = [], user = null } = req.body;
   const apiKey = process.env.GROQ_API_KEY;
-  const model = process.env.GROQ_MODEL || DEFAULT_MODEL;
+  const configuredModel = process.env.GROQ_MODEL || DEFAULT_MODEL;
 
   if (!apiKey) {
     return res.status(500).json({
@@ -55,13 +69,26 @@ async function sendChatMessage(req, res) {
       },
       ...safeMessages,
     ];
-    const data = await requestGroq({ apiKey, model, messages: promptMessages });
+    let activeModel = configuredModel;
+    let data;
+
+    try {
+      data = await requestGroq({ apiKey, model: activeModel, messages: promptMessages });
+    } catch (modelError) {
+      if (activeModel !== DEFAULT_MODEL && isUnavailableModelError(modelError)) {
+        activeModel = DEFAULT_MODEL;
+        data = await requestGroq({ apiKey, model: activeModel, messages: promptMessages });
+      } else {
+        throw modelError;
+      }
+    }
+
     const reply = data?.choices?.[0]?.message?.content || "No response.";
 
     return res.json({
       reply,
       content: [{ type: "text", text: reply }],
-      model,
+      model: activeModel,
     });
   } catch (error) {
     console.error("Groq error:", error.message);

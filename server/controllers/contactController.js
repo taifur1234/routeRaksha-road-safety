@@ -118,7 +118,7 @@ async function markContactMessageSeen(req, res) {
   const contactMessage = await ContactMessage.findByIdAndUpdate(
     req.params.id,
     { $set: { isSeen: true, seenAt: new Date(), seenBy: req.user._id } },
-    { new: true },
+    { returnDocument: "after" },
   );
 
   if (!contactMessage) {

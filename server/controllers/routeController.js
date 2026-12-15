@@ -150,7 +150,7 @@ async function updateSavedRoute(req, res) {
   const route = await SavedRoute.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $set: { routeName } },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   );
 
   if (!route) {
