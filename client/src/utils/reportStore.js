@@ -1,21 +1,7 @@
 import { authFetch } from "./session";
 import { API_URL } from "../config/api";
 
-const CACHE_TTL = 45 * 1000;
-const reportCache = new Map();
-
 async function requestReports(path = "", options = {}) {
-  const method = options.method || "GET";
-  const cacheKey = `${method}:${path}`;
-
-  if (method === "GET") {
-    const cached = reportCache.get(cacheKey);
-
-    if (cached && Date.now() - cached.createdAt < CACHE_TTL) {
-      return cached.data;
-    }
-  }
-
   const response = await authFetch(`${API_URL}/api/reports${path}`, {
     ...options,
   });
@@ -25,23 +11,19 @@ async function requestReports(path = "", options = {}) {
     throw new Error(data.message || "Report service failed.");
   }
 
-  if (method === "GET") {
-    reportCache.set(cacheKey, { data, createdAt: Date.now() });
-  } else {
-    reportCache.clear();
-  }
-
   return data;
 }
 
 async function readAccidentReports() {
   const data = await requestReports();
-  return data.reports || [];
+  if (!Array.isArray(data.reports)) throw new Error("Invalid report response.");
+  return data.reports;
 }
 
 async function readApprovedAccidentReports() {
   const data = await requestReports("/approved");
-  return data.reports || [];
+  if (!Array.isArray(data.reports)) throw new Error("Invalid report response.");
+  return data.reports;
 }
 
 async function ensureAccidentReports() {

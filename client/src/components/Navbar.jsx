@@ -158,15 +158,8 @@ function Navbar() {
       <header className="motion-nav rr-nav sticky top-0 z-50 border-b text-slate-950 backdrop-blur-xl">
         <nav className="mx-auto flex h-[4.9rem] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3" onClick={closeMenus}>
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-950 text-cyan-200 shadow-[0_12px_28px_rgba(7,17,31,0.16)]">
-              <Icon name="shield" className="size-5" strokeWidth={2.4} />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-lg font-black tracking-tight sm:text-xl">RouteRaksha</span>
-              <span className="hidden truncate text-[11px] font-black uppercase tracking-[0.18em] text-slate-500 sm:block">
-                Safety intelligence
-              </span>
-            </span>
+            <img className="brand-mark" src="/favicon.svg" width="42" height="42" alt="" />
+            <span className="brand">RouteRaksha</span>
           </Link>
 
           <div className="hidden items-center gap-1 lg:flex">
@@ -177,16 +170,9 @@ function Navbar() {
                 <Link
                   key={item.label}
                   to={item.to}
-                  className={`group flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-black transition ${
-                    active
-                      ? "bg-slate-950 text-white shadow-[0_12px_28px_rgba(7,17,31,0.14)]"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                  }`}
+                  className="nav-link"
+                  aria-current={active ? "page" : undefined}
                 >
-                  <Icon
-                    name={item.icon}
-                    className={`size-4 ${active ? "text-cyan-200" : "text-slate-400 group-hover:text-cyan-600"}`}
-                  />
                   {item.label}
                 </Link>
               );
@@ -272,16 +258,12 @@ function Navbar() {
               <>
                 <Link
                   to="/login"
-                  className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-800 shadow-sm hover:border-cyan-200 hover:bg-cyan-50"
+                  className="nav-link"
                 >
-                  <Icon name="lock" className="size-4" />
-                  Login
+                  Log in
                 </Link>
-                <Link
-                  to="/signup"
-                  className="rounded-full bg-slate-950 px-5 py-2.5 text-sm font-black text-white shadow-[0_14px_30px_rgba(7,17,31,0.2)] hover:bg-slate-800"
-                >
-                  Sign Up
+                <Link to="/signup" className="action">
+                  Sign up
                 </Link>
               </>
             )}
@@ -299,7 +281,7 @@ function Navbar() {
         </nav>
 
         {isOpen && (
-          <div className="border-t border-slate-200 bg-white/95 px-4 pb-5 pt-2 shadow-[0_24px_70px_rgba(7,17,31,0.12)] backdrop-blur lg:hidden">
+          <div className="max-h-[calc(100dvh-76px)] overflow-y-auto border-t border-slate-200 bg-white/95 px-4 pb-5 pt-2 shadow-[0_24px_70px_rgba(7,17,31,0.12)] backdrop-blur lg:hidden">
             <div className="mx-auto grid max-w-7xl gap-2">
               {mobileNavItems.map((item) => {
                 const active = isActiveRoute(item.to);
@@ -424,9 +406,7 @@ function Navbar() {
             <div className="bg-slate-950 px-5 py-4 text-white">
               <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-300 text-slate-950">
-                    <Icon name="shield" className="size-5" strokeWidth={2.4} />
-                  </span>
+                  <img src="/favicon.svg" width="40" height="40" alt="" />
                   <div>
                     <p className="text-sm font-black">RouteRaksha account</p>
                     <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-300">

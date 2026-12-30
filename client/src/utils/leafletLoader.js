@@ -1,41 +1,18 @@
-const LEAFLET_SCRIPT_ID = "leaflet-js";
-const LEAFLET_CSS_ID = "leaflet-css";
-const LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-const LEAFLET_SCRIPT_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+import "leaflet/dist/leaflet.css";
+import marker from "leaflet/dist/images/marker-icon.png";
+import retina from "leaflet/dist/images/marker-icon-2x.png";
+import shadow from "leaflet/dist/images/marker-shadow.png";
 
-function loadLeaflet() {
-  if (window.L) {
-    return Promise.resolve(window.L);
-  }
-
-  if (!document.getElementById(LEAFLET_CSS_ID)) {
-    const link = document.createElement("link");
-    link.id = LEAFLET_CSS_ID;
-    link.rel = "stylesheet";
-    link.href = LEAFLET_CSS_URL;
-    document.head.appendChild(link);
-  }
-
-  const existingScript = document.getElementById(LEAFLET_SCRIPT_ID);
-
-  if (existingScript) {
-    return new Promise((resolve, reject) => {
-      existingScript.addEventListener("load", () => resolve(window.L), { once: true });
-      existingScript.addEventListener("error", () => reject(new Error("Map library failed to load.")), {
-        once: true,
-      });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.id = LEAFLET_SCRIPT_ID;
-    script.src = LEAFLET_SCRIPT_URL;
-    script.async = true;
-    script.onload = () => resolve(window.L);
-    script.onerror = () => reject(new Error("Map library failed to load."));
-    document.head.appendChild(script);
+export async function loadLeaflet() {
+  if (window.L) return window.L;
+  const { default: L } = await import("leaflet");
+  L.Marker.mergeOptions({
+    icon: L.icon({
+      iconUrl: marker, iconRetinaUrl: retina, shadowUrl: shadow,
+      iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34],
+      tooltipAnchor: [16, -28], shadowSize: [41, 41],
+    }),
   });
+  window.L = L;
+  return L;
 }
-
-export { loadLeaflet };

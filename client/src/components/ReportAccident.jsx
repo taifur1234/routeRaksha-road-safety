@@ -1,6 +1,6 @@
+import SignInPrompt from "./SignInPrompt";
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import Footer from "./home/Footer";
 import { useAuth } from "../context/AuthContext";
 import { readAccidentReports, saveAccidentReport } from "../utils/reportStore";
 import { loadLeaflet } from "../utils/leafletLoader";
@@ -190,9 +190,11 @@ function ReportAccident() {
           zoom: 12,
           zoomControl: true,
         });
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        }).on("tileerror", () => {
+          if (isMounted) setMapStatus("Map imagery unavailable. Enter the location manually.");
         }).addTo(mapRef.current);
         mapRef.current.on("click", (event) => {
           const lat = Number(event.latlng.lat.toFixed(5));
@@ -437,122 +439,19 @@ function ReportAccident() {
     setError("");
   }
 
-  if (!isLoggedIn) {
-    return (
-      <main className="motion-page min-h-[calc(100vh-4.75rem)] bg-[#fbfcfa] px-4 py-12 text-[#173a0b] sm:px-6 lg:px-8">
-        <section className="mx-auto grid max-w-6xl overflow-hidden rounded-lg border border-[#d8e5d3] bg-[#e5eedf] shadow-[0_24px_60px_rgba(16,47,0,0.1)] lg:grid-cols-[1fr_0.86fr]">
-          <div className="p-6 sm:p-8 lg:p-10">
-            <span className="mb-6 grid size-12 place-items-center rounded-lg bg-[#9cec6d] text-[#102f00]">
-              <Icon name="lock" className="size-6" strokeWidth={2.4} />
-            </span>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-[#46623d]">
-              Verified reporting access
-            </p>
-            <h1 className="mt-4 max-w-2xl text-4xl font-black leading-tight tracking-tight text-[#173a0b] sm:text-5xl">
-              Login required to report an accident.
-            </h1>
-            <p className="mt-5 max-w-2xl text-base font-semibold leading-8 text-[#46623d]">
-              Accident reports are linked to your account so submissions can be reviewed,
-              verified, and added to the road-safety layer responsibly.
-            </p>
-
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              {["Verified identity", "Admin review", "Safer map updates"].map((item) => (
-                <div key={item} className="rounded-lg bg-[#fbfcfa] p-4">
-                  <span className="mb-3 block size-2 rounded-full bg-[#9cec6d]" />
-                  <p className="text-sm font-black text-[#173a0b]">{item}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid content-center bg-[#fbfcfa] p-6 sm:p-8 lg:p-10">
-            <div className="rounded-lg border border-[#d8e5d3] bg-white p-5 shadow-[0_18px_42px_rgba(16,47,0,0.08)]">
-              <span className="grid size-11 place-items-center rounded-lg bg-[#f1f6f0] text-[#173a0b]">
-                <Icon name="file" className="size-5" strokeWidth={2.4} />
-              </span>
-              <h2 className="mt-5 text-2xl font-black text-[#173a0b]">Submit with context</h2>
-              <p className="mt-2 text-sm font-semibold leading-6 text-[#46623d]">
-                Once logged in, add the location, severity, and what makes the spot risky.
-              </p>
-
-              <div className="mt-6 grid gap-3">
-                <Link
-                  to="/login"
-                  className="flex min-h-12 items-center justify-center rounded-full bg-[#173a0b] px-5 text-sm font-black text-white transition hover:bg-[#102f00]"
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/signup"
-                  className="flex min-h-12 items-center justify-center rounded-full border border-[#173a0b] bg-white px-5 text-sm font-black text-[#173a0b] transition hover:bg-[#f1f6f0]"
-                >
-                  Create account
-                </Link>
-              </div>
-            </div>
-            <Link
-              to="/contact"
-              className="mt-4 text-center text-sm font-black text-[#173a0b] underline decoration-[#9cec6d] decoration-4 underline-offset-4"
-            >
-              Need help instead?
-            </Link>
-          </div>
-        </section>
-      </main>
-    );
-  }
+  if (!isLoggedIn) return <SignInPrompt destination="/report-accident" />;
 
   return (
     <>
       <main className="motion-page bg-[#fbfcfa] text-[#173a0b]">
-      <section className="bg-[#e5eedf] px-4 py-14 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="grid gap-8 lg:grid-cols-[0.94fr_1.06fr] lg:items-end">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#46623d]">
-                Community safety reporting
-              </p>
-              <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight tracking-tight text-[#173a0b] sm:text-5xl lg:text-6xl">
-                Report a risky road before it becomes someone else's route.
-              </h1>
-              <p className="mt-5 max-w-2xl text-base font-semibold leading-8 text-[#46623d]">
-                Add accident-prone locations, near misses, bad turns, or pothole zones. Your report
-                enters review and can improve future blackspot-aware routing.
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                ["Pending", "Admin review"],
-                ["Verified", "Safer data"],
-                ["Useful", "Route alerts"],
-              ].map(([value, label], index) => (
-                <div
-                  key={label}
-                  className={`rounded-lg border border-[#d8e5d3] p-4 shadow-[0_12px_28px_rgba(16,47,0,0.07)] ${
-                    index === 1 ? "bg-[#9cec6d]" : "bg-[#fbfcfa]"
-                  }`}
-                >
-                  <p className="text-xl font-black text-[#173a0b]">{value}</p>
-                  <p className="mt-1 text-xs font-bold uppercase tracking-[0.12em] text-[#46623d]">
-                    {label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="px-4 py-14 sm:px-6 lg:px-8">
-        <div className="mx-auto grid w-full min-w-0 max-w-7xl items-start gap-8 lg:grid-cols-[0.82fr_1.18fr]">
-          <aside className="w-full min-w-0 rounded-lg bg-[#173a0b] p-7 text-white shadow-[0_24px_60px_rgba(16,47,0,0.16)] sm:p-8">
+      <section className="px-4 py-7 sm:px-6 lg:px-8">
+        <div className="mx-auto grid w-full min-w-0 max-w-7xl items-start gap-8 lg:grid-cols-[1.5fr_1fr]">
+          <aside className="order-2 w-full min-w-0 rounded-lg bg-[#173a0b] p-7 text-white shadow-[0_24px_60px_rgba(16,47,0,0.16)] sm:p-8">
               <span className="grid size-14 place-items-center rounded-2xl bg-[#9cec6d] text-[#102f00]">
                 <Icon name="alert" className="size-7" strokeWidth={2.4} />
               </span>
               <h2 className="mt-6 text-3xl font-black leading-tight">
-                Good reports make safer maps.
+                Report checklist
               </h2>
               <p className="mt-4 text-sm font-semibold leading-7 text-white/75">
                 A clear report helps reviewers understand the location, severity, and repeated
@@ -592,12 +491,9 @@ function ReportAccident() {
                 <Icon name="file" className="size-6" strokeWidth={2.4} />
               </span>
               <div className="min-w-0">
-                <h2 className="text-2xl font-black leading-tight text-[#173a0b] sm:text-3xl">
-                  Accident report details
-                </h2>
+                <h1 className="text-3xl font-black">Report a road hazard</h1>
                 <p className="mt-2 text-sm font-semibold leading-6 text-[#46623d]">
-                  Submitted by {user?.name}. Your report will be stored as pending until admin
-                  review.
+                  Reporting as {user?.name}. Reports are reviewed before publication.
                 </p>
               </div>
             </div>
@@ -820,7 +716,6 @@ function ReportAccident() {
         </div>
       </section>
 
-      <Footer />
       </main>
 
       {submitted && (

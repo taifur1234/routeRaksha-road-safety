@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import Footer from "../components/home/Footer";
 import HomeIcon from "../components/home/HomeIcon";
 import { API_URL } from "../config/api";
 import { authFetch } from "../utils/session";
@@ -192,23 +191,14 @@ function ContactPage() {
   return (
     <>
       <main className="motion-page bg-[#fbfcfa] text-[#113006]">
-      <section className="bg-[#e5eedf] px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+      <section className="bg-[#e5eedf] px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-xs font-black uppercase tracking-[0.24em] text-[#173a0b]">
-              Contact RouteRaksha
-            </p>
-            <h1 className="mt-4 text-4xl font-black leading-[1.02] tracking-tight text-[#173a0b] sm:text-5xl lg:text-6xl">
-              Get in touch
-            </h1>
-            <p className="mx-auto mt-5 max-w-2xl text-base font-semibold leading-7 text-[#294a20]">
-              Have a question about safer routes, blackspot reports, or collaboration?
-              Send us a message and the RouteRaksha team will review it.
-            </p>
+            <h1 className="text-3xl font-black">Contact RouteRaksha</h1>
           </div>
 
-          <div className="mt-12 grid items-stretch gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-            <div className="grid h-full gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-3">
+          <div className="mt-7 grid items-start gap-8 lg:grid-cols-[1.3fr_1fr]">
+            <div className="order-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-3">
               {contactMethods.map((method) => (
                 <article
                   key={method.title}
@@ -384,7 +374,6 @@ function ContactPage() {
         </div>
       </section>
 
-        <Footer />
       </main>
 
       {isLoginPopupOpen && (
@@ -462,7 +451,7 @@ function ContactPage() {
                   Stay here
                 </button>
                 <Link
-                  to="/login"
+                  to="/login?next=/contact"
                   className="flex min-h-12 items-center justify-center rounded-full bg-[#173a0b] px-5 text-sm font-black text-white shadow-[0_12px_26px_rgba(16,47,0,0.18)] transition hover:bg-[#102f00]"
                 >
                   Login now
@@ -472,7 +461,7 @@ function ContactPage() {
               <p className="mt-4 text-center text-sm font-semibold text-[#46623d]">
                 New to RouteRaksha?{" "}
                 <Link
-                  to="/signup"
+                  to="/signup?next=/contact"
                   className="font-black text-[#173a0b] underline decoration-[#9cec6d] decoration-4 underline-offset-4"
                 >
                   Create an account

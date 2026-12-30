@@ -1,40 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useNotificationUpdates } from "../utils/useNotificationUpdates";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   deleteNotification,
-  getSocketUrl,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from "../utils/notificationApi";
-import { getAuthToken } from "../utils/session";
-
-const SOCKET_SCRIPT_ID = "socket-io-client-runtime";
-
-function loadSocketClient() {
-  if (window.io) {
-    return Promise.resolve(window.io);
-  }
-
-  const existingScript = document.getElementById(SOCKET_SCRIPT_ID);
-
-  if (existingScript) {
-    return new Promise((resolve, reject) => {
-      existingScript.addEventListener("load", () => resolve(window.io), { once: true });
-      existingScript.addEventListener("error", reject, { once: true });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.id = SOCKET_SCRIPT_ID;
-    script.src = `${getSocketUrl()}/socket.io/socket.io.js`;
-    script.async = true;
-    script.onload = () => (window.io ? resolve(window.io) : reject(new Error("Socket client unavailable.")));
-    script.onerror = reject;
-    document.head.appendChild(script);
-  });
-}
 
 function BellIcon() {
   return (
@@ -51,53 +23,32 @@ function NotificationBell({ enabled = true }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [error, setError] = useState("");
   const menuRef = useRef(null);
+  const requestId = useRef(0);
 
-  async function refreshNotifications() {
+  const refreshNotifications = useCallback(async () => {
     if (!enabled) {
       return;
     }
 
+    const id = ++requestId.current;
     try {
       const data = await listNotifications({ page: 1, limit: 6 });
+      if (id !== requestId.current) return;
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
       setError("");
     } catch (err) {
-      setError(err.message || "Notifications unavailable.");
+      if (id === requestId.current) setError(err.message || "Notifications unavailable.");
     }
-  }
-
-  useEffect(() => {
-    refreshNotifications();
   }, [enabled]);
 
+  useNotificationUpdates(refreshNotifications);
+
   useEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
-
-    let socket;
-
-    loadSocketClient()
-      .then((io) => {
-        socket = io(getSocketUrl(), {
-          auth: { token: getAuthToken() },
-          withCredentials: true,
-          transports: ["websocket", "polling"],
-        });
-        socket.on("notification:new", (notification) => {
-          setNotifications((current) => [notification, ...current].slice(0, 6));
-          setUnreadCount((count) => count + 1);
-        });
-        socket.on("notification:read", () => refreshNotifications());
-        socket.on("notification:delete", () => refreshNotifications());
-      })
-      .catch(() => {});
-
-    return () => {
-      socket?.disconnect();
-    };
-  }, [enabled]);
+    if (!enabled) return;
+    const timer = setTimeout(refreshNotifications, 0);
+    return () => clearTimeout(timer);
+  }, [enabled, refreshNotifications]);
 
   useEffect(() => {
     function closeOnOutsideClick(event) {
@@ -113,19 +64,13 @@ function NotificationBell({ enabled = true }) {
     return () => document.removeEventListener("mousedown", closeOnOutsideClick);
   }, [isOpen]);
 
-  async function handleRead(id) {
-    await markNotificationRead(id);
-    refreshNotifications();
-  }
-
-  async function handleDelete(id) {
-    await deleteNotification(id);
-    refreshNotifications();
-  }
-
-  async function handleReadAll() {
-    await markAllNotificationsRead();
-    refreshNotifications();
+  async function changeNotification(operation, id) {
+    try {
+      await operation(id);
+      await refreshNotifications();
+    } catch (err) {
+      setError(err.message || "Could not update notifications.");
+    }
   }
 
   if (!enabled) {
@@ -149,10 +94,10 @@ function NotificationBell({ enabled = true }) {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-3 w-80 overflow-hidden rounded-lg border border-[#d8e5d3] bg-[#fbfcfa] p-3 shadow-[0_24px_60px_rgba(16,47,0,0.16)]">
+        <div className="absolute right-0 mt-3 w-80 max-h-[75svh] overflow-y-auto rounded-lg border border-[#d8e5d3] bg-[#fbfcfa] p-3 shadow-[0_24px_60px_rgba(16,47,0,0.16)]">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-black text-[#173a0b]">Notifications</p>
-            <button type="button" onClick={handleReadAll} className="text-xs font-black text-[#46623d]">
+            <button type="button" onClick={() => changeNotification(markAllNotificationsRead)} className="text-xs font-black text-[#46623d]">
               Mark all read
             </button>
           </div>
@@ -167,11 +112,11 @@ function NotificationBell({ enabled = true }) {
                   <p className="mt-1 line-clamp-2 text-xs font-semibold leading-5 text-[#46623d]">{notification.message}</p>
                   <div className="mt-2 flex gap-2">
                     {!notification.isRead && (
-                      <button type="button" onClick={() => handleRead(notification.id)} className="text-[11px] font-black text-[#173a0b]">
+                      <button type="button" onClick={() => changeNotification(markNotificationRead, notification.id)} className="text-[11px] font-black text-[#173a0b]">
                         Read
                       </button>
                     )}
-                    <button type="button" onClick={() => handleDelete(notification.id)} className="text-[11px] font-black text-red-700">
+                    <button type="button" onClick={() => changeNotification(deleteNotification, notification.id)} className="text-[11px] font-black text-red-700">
                       Delete
                     </button>
                   </div>

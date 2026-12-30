@@ -198,7 +198,7 @@ function Chatbot() {
       }
 
       setMessages((current) => [...current, { role: "assistant", content: data.reply }]);
-    } catch (error) {
+    } catch {
       setMessages((current) => [
         ...current,
         {

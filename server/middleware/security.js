@@ -13,7 +13,8 @@ function parseAllowedOrigins() {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  return configured.length ? configured : DEFAULT_ALLOWED_ORIGINS;
+  if (process.env.NODE_ENV !== "production") configured.push(...DEFAULT_ALLOWED_ORIGINS);
+  return configured.map((origin) => origin.replace(/\/+$/, ""));
 }
 
 function sanitizeValue(value) {
@@ -40,7 +41,7 @@ function sanitizeValue(value) {
 }
 
 function requestSanitizer(req, res, next) {
-  req.body = sanitizeValue(req.body);
+  req.body = sanitizeValue(req.body ?? {});
   const sanitizedQuery = sanitizeValue(req.query);
   const sanitizedParams = sanitizeValue(req.params);
 

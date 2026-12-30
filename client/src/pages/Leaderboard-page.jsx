@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import UserBadges from "../components/UserBadges";
 import UserAvatar from "../components/UserAvatar";
 import { getLeaderboard } from "../utils/reputationApi";
@@ -239,7 +239,6 @@ function LeaderboardPage() {
 
   useEffect(() => {
     let isMounted = true;
-    setIsLoading(true);
 
     getLeaderboard({ page: 1, limit: 10, search, sortBy })
       .then((data) => {
@@ -269,67 +268,24 @@ function LeaderboardPage() {
 
   const startRank = 0;
   const topUsers = users.slice(0, 3);
-  const summary = useMemo(() => {
-    const totals = users.reduce(
-      (acc, user) => ({
-        approved: acc.approved + Number(user.approvedReports || 0),
-        points: acc.points + Number(user.reputationPoints || 0),
-        submitted: acc.submitted + Number(user.reportsSubmitted || 0),
-      }),
-      { approved: 0, points: 0, submitted: 0 },
-    );
-    const averageApproval = users.length
-      ? Math.round(users.reduce((sum, user) => sum + Number(user.approvalRate || 0), 0) / users.length)
-      : 0;
 
-    return { ...totals, averageApproval };
-  }, [users]);
 
   return (
     <main className="motion-page min-h-[calc(100vh-4.75rem)] overflow-x-hidden bg-[#fbfcfa] px-4 py-10 text-[#173a0b] sm:px-6 lg:px-8">
       <section className="mx-auto w-full max-w-7xl min-w-0">
-        <section className="relative overflow-hidden rounded-lg bg-[#101820] p-6 text-white shadow-[0_30px_90px_rgba(16,24,32,0.22)] sm:p-8 lg:p-10">
-          <div className="absolute inset-0 rr-grid opacity-10" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(124,231,178,0.24),transparent_25rem),linear-gradient(135deg,rgba(16,24,32,0.98),rgba(15,61,52,0.88))]" />
+        <header className="mx-auto max-w-6xl">
+          <h1 className="text-3xl font-black">Community leaderboard</h1>
+          <p className="mt-2 text-slate-600">Contributors ranked by points, approved reports or trust.</p>
+        </header>
 
-          <div className="relative grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-end">
-            <div className="min-w-0">
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-[#baf7da]">
-                <Icon name="trophy" className="size-4" strokeWidth={2.4} />
-                Community leaderboard
-              </p>
-              <h1 className="mt-6 max-w-3xl text-5xl font-black leading-[0.96] tracking-tight text-white sm:text-6xl">
-                Safety contributors who make routes smarter.
-              </h1>
-              <p className="mt-5 max-w-2xl text-base font-semibold leading-8 text-[#dce8e5]">
-                Rank reporters by reputation, approved blackspot reports, and trust signals that improve RouteRaksha for everyone.
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-              {[
-                ["Points tracked", summary.points],
-                ["Approved reports", summary.approved],
-                ["Average approval", `${summary.averageApproval}%`],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-white/10 bg-white/10 p-4 backdrop-blur">
-                  <p className="text-2xl font-black text-white">{value}</p>
-                  <p className="mt-1 text-[10px] font-black uppercase tracking-[0.14em] text-white/58">
-                    {label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="relative z-10 mx-auto -mt-8 w-[calc(100%-1rem)] max-w-6xl rounded-lg border border-[#d8e5d3] bg-white/92 p-3 shadow-[0_24px_70px_rgba(16,24,32,0.12)] backdrop-blur sm:w-full sm:p-4">
+        <section className="relative z-10 mx-auto mt-6 w-full max-w-6xl rounded-lg border border-[#d8e5d3] bg-white p-3 shadow-[0_24px_70px_rgba(16,24,32,0.12)] backdrop-blur sm:w-full sm:p-4">
           <div className="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-center">
             <label className="relative block">
               <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-[#78936d]" />
               <input
                 value={search}
                 onChange={(event) => {
+                  setIsLoading(true);
                   setSearch(event.target.value);
                 }}
                 placeholder="Search reporters by name"
@@ -340,6 +296,7 @@ function LeaderboardPage() {
               <select
                 value={sortBy}
                 onChange={(event) => {
+                  setIsLoading(true);
                   setSortBy(event.target.value);
                 }}
                 className="min-h-12 rounded-full border border-[#cddcc7] bg-white px-4 text-sm font-bold outline-none"
@@ -351,6 +308,7 @@ function LeaderboardPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setIsLoading(true);
                   setSearch("");
                   setSortBy("reputationPoints");
                 }}

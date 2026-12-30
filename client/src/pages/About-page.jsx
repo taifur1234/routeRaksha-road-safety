@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import Footer from "../components/home/Footer";
 
 const partners = ["SafeCommute", "Indore Riders", "CityWatch", "RoadHelp", "Transit Lab"];
 
@@ -42,59 +41,12 @@ function AboutPage() {
 
   return (
     <main className="motion-page bg-slate-50 text-slate-900">
-      <section className="relative isolate overflow-hidden bg-slate-100">
-        <div className="absolute inset-0 opacity-80 [background-image:linear-gradient(rgba(99,102,241,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(99,102,241,0.07)_1px,transparent_1px)] [background-size:56px_56px]" />
-        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-white/80 to-transparent" />
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:px-8 lg:py-20">
-          <div>
-            <p className="inline-flex rounded-full border border-indigo-100 bg-white/90 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-indigo-700 shadow-sm backdrop-blur">
-              Champions of safer roads
-            </p>
-            <h1 className="mt-5 max-w-xl text-4xl font-black leading-[1.02] tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
-              What is RouteRaksha?
-            </h1>
-            <p className="mt-5 max-w-xl text-base font-semibold leading-7 text-slate-600">
-              RouteRaksha helps people spot accident-prone roads, compare safer route
-              choices, and submit local reports that make travel awareness stronger.
-            </p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Link
-                to="/plan-route"
-                className="flex min-h-11 items-center justify-center rounded-full bg-indigo-500 px-6 text-sm font-black text-white hover:bg-indigo-600"
-              >
-                Plan your safer route
-              </Link>
-              <Link
-                to="/report-accident"
-                className="flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-6 text-sm font-black text-slate-800 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
-              >
-                Report a black spot
-              </Link>
-            </div>
-          </div>
-
-          <div className="relative">
-            <img
-              src="/images/about-blackspot-road.png"
-              alt="Black spot warning road safety illustration"
-              className="h-[18rem] w-full rounded-2xl object-cover shadow-[0_24px_60px_rgba(15,23,42,0.16)] sm:h-[24rem]"
-              loading="eager"
-            />
-            <div className="absolute -bottom-5 left-5 grid w-[calc(100%-2.5rem)] grid-cols-3 overflow-hidden rounded-2xl border border-white/70 bg-white/90 shadow-[0_20px_45px_rgba(15,23,42,0.14)] backdrop-blur">
-              <div className="p-4 text-center">
-                <p className="text-xl font-black text-slate-950">AI</p>
-                <p className="mt-1 text-xs font-bold text-slate-500">Risk layer</p>
-              </div>
-              <div className="bg-indigo-100 p-4 text-center">
-                <p className="text-xl font-black text-indigo-950">Live</p>
-                <p className="mt-1 text-xs font-bold text-indigo-700">Reports</p>
-              </div>
-              <div className="p-4 text-center">
-                <p className="text-xl font-black text-slate-950">Map</p>
-                <p className="mt-1 text-xs font-bold text-slate-500">Awareness</p>
-              </div>
-            </div>
-          </div>
+      <section className="road">
+        <img src="/images/safer-travel-habits-card.png" alt="" />
+        <div className="wrap">
+          <h1>RouteRaksha</h1>
+          <p>We bring community reports and accident data together so you can compare road hazards before a trip.</p>
+          <Link className="action" to="/plan-route">Plan your route</Link>
         </div>
       </section>
 
@@ -293,7 +245,6 @@ function AboutPage() {
         </div>
       </section>
 
-      <Footer />
     </main>
   );
 }

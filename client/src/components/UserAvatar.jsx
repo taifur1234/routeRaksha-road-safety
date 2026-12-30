@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const avatarColors = [
   "#188038",
@@ -42,21 +42,17 @@ function UserAvatar({
   textClassName = "text-sm",
   alt = "",
 }) {
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState("");
   const displayName = getDisplayName(user, name);
   const resolvedPhotoURL = typeof photoURL === "string" ? photoURL.trim() : String(user?.photoURL || "").trim();
 
-  useEffect(() => {
-    setImageFailed(false);
-  }, [resolvedPhotoURL]);
-
-  if (resolvedPhotoURL && !imageFailed) {
+  if (resolvedPhotoURL && resolvedPhotoURL !== failedUrl) {
     return (
       <img
         src={resolvedPhotoURL}
         alt={alt || `${displayName} profile`}
         referrerPolicy="no-referrer"
-        onError={() => setImageFailed(true)}
+        onError={() => setFailedUrl(resolvedPhotoURL)}
         className={`${className} shrink-0 rounded-full object-cover ${imageClassName}`}
       />
     );

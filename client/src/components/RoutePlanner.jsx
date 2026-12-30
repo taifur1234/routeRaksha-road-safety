@@ -1,5 +1,7 @@
+import { loadLeaflet } from "../utils/leafletLoader";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import SignInPrompt from "./SignInPrompt";
 import { useAuth } from "../context/AuthContext";
 import { createApiUrl } from "../config/api";
 import {
@@ -25,10 +27,6 @@ import {
   normalize as normalizeSafety,
 } from "../utils/safetyData";
 
-const LEAFLET_SCRIPT_ID = "leaflet-js";
-const LEAFLET_CSS_ID = "leaflet-css";
-const LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-const LEAFLET_SCRIPT_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
 const DEFAULT_CENTER = KHARGONE_CENTER;
 const SUGGESTION_MIN_LENGTH = 3;
 const SEARCH_BIAS_DEGREES = 0.65;
@@ -284,41 +282,6 @@ function Icon({ name, className = "size-5", strokeWidth = 2 }) {
       {icons[name]}
     </svg>
   );
-}
-
-function loadLeaflet() {
-  if (window.L) {
-    return Promise.resolve(window.L);
-  }
-
-  if (!document.getElementById(LEAFLET_CSS_ID)) {
-    const link = document.createElement("link");
-    link.id = LEAFLET_CSS_ID;
-    link.rel = "stylesheet";
-    link.href = LEAFLET_CSS_URL;
-    document.head.appendChild(link);
-  }
-
-  const existingScript = document.getElementById(LEAFLET_SCRIPT_ID);
-
-  if (existingScript) {
-    return new Promise((resolve, reject) => {
-      existingScript.addEventListener("load", () => resolve(window.L), { once: true });
-      existingScript.addEventListener("error", () => reject(new Error("Map library failed to load.")), {
-        once: true,
-      });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.id = LEAFLET_SCRIPT_ID;
-    script.src = LEAFLET_SCRIPT_URL;
-    script.async = true;
-    script.onload = () => resolve(window.L);
-    script.onerror = () => reject(new Error("Map library failed to load."));
-    document.head.appendChild(script);
-  });
 }
 
 function parseCoordinatePair(value) {
@@ -903,7 +866,7 @@ async function fetchRoutes(origin, destination, profile, waypoints = [], alterna
   const routePoints = [origin, ...waypoints, destination];
   const coordinates = routePoints.map((point) => `${point.lng},${point.lat}`).join(";");
   const url = `https://router.project-osrm.org/route/v1/${profile}/${coordinates}?overview=full&geometries=geojson&steps=false&alternatives=${alternatives ? "true" : "false"}`;
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
 
   if (!response.ok) {
     throw new Error("Route service is not reachable right now.");
@@ -1011,16 +974,12 @@ function RoutePlanner({ mode = "planner" }) {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      setSavedRoutes([]);
-      setRouteHistory([]);
       return;
     }
 
     let isMounted = true;
 
     async function loadRouteData() {
-      setRouteDataError("");
-
       try {
         const [savedData, historyData] = await Promise.all([
           listSavedRoutes({ page: routePage, search: routeSearch }),
@@ -1031,6 +990,7 @@ function RoutePlanner({ mode = "planner" }) {
           return;
         }
 
+        setRouteDataError("");
         setSavedRoutes(savedData.routes || []);
         setSavedPagination(savedData.pagination || null);
         setRouteHistory(historyData.history || []);
@@ -1076,7 +1036,7 @@ function RoutePlanner({ mode = "planner" }) {
           zoomControl: true,
         });
 
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(mapRef.current);
@@ -1099,16 +1059,6 @@ function RoutePlanner({ mode = "planner" }) {
     };
   }, [isLoggedIn, isRouteView]);
 
-  useEffect(() => {
-    if (!isRouteView || !isMapReady || !routeSummary || hasRenderedInitialRouteRef.current) {
-      return;
-    }
-
-    hasRenderedInitialRouteRef.current = true;
-    renderRouteOnMap(routeSummary);
-    window.setTimeout(() => mapRef.current?.invalidateSize?.(), 80);
-    startLiveNavigation(routeSummary);
-  }, [isMapReady, isRouteView, routeSummary]);
 
   useEffect(() => {
     if (!isLoggedIn || activeSuggestionField !== "origin") {
@@ -1117,12 +1067,7 @@ function RoutePlanner({ mode = "planner" }) {
 
     let isMounted = true;
     const canSearch = currentLocation.trim().length >= SUGGESTION_MIN_LENGTH && !parseCoordinatePair(currentLocation);
-    setIsSearchingOrigin(canSearch);
-
-    if (!canSearch) {
-      setOriginSuggestions([]);
-      return;
-    }
+    if (!canSearch) return;
 
     const timer = window.setTimeout(() => {
       searchLocationSuggestions(currentLocation, getSearchBiasCenter())
@@ -1130,6 +1075,9 @@ function RoutePlanner({ mode = "planner" }) {
           if (isMounted) {
             setOriginSuggestions(suggestions);
           }
+        })
+        .catch(() => {
+          if (isMounted) setFormError("Place search is unavailable. Try coordinates instead.");
         })
         .finally(() => {
           if (isMounted) {
@@ -1151,12 +1099,7 @@ function RoutePlanner({ mode = "planner" }) {
 
     let isMounted = true;
     const canSearch = destination.trim().length >= SUGGESTION_MIN_LENGTH && !parseCoordinatePair(destination);
-    setIsSearchingDestination(canSearch);
-
-    if (!canSearch) {
-      setDestinationSuggestions([]);
-      return;
-    }
+    if (!canSearch) return;
 
     const timer = window.setTimeout(() => {
       searchLocationSuggestions(destination, getSearchBiasCenter())
@@ -1164,6 +1107,9 @@ function RoutePlanner({ mode = "planner" }) {
           if (isMounted) {
             setDestinationSuggestions(suggestions);
           }
+        })
+        .catch(() => {
+          if (isMounted) setFormError("Place search is unavailable. Try coordinates instead.");
         })
         .finally(() => {
           if (isMounted) {
@@ -1178,7 +1124,7 @@ function RoutePlanner({ mode = "planner" }) {
     };
   }, [activeSuggestionField, destination, getSearchBiasCenter, isLoggedIn]);
 
-  function useCurrentLocation() {
+  function requestCurrentLocation() {
     if (!navigator.geolocation) {
       setLocationStatus("Location access is not supported in this browser.");
       return;
@@ -1193,23 +1139,7 @@ function RoutePlanner({ mode = "planner" }) {
         const accuracy = Number(position.coords.accuracy || 0);
 
         if (!isUsableGpsPosition(position)) {
-          const fallbackOrigin = {
-            lat: KHARGONE_CENTER[0],
-            lng: KHARGONE_CENTER[1],
-            label: "Khargone current area",
-            isGpsFallback: true,
-          };
-
-          setCurrentLocation(fallbackOrigin.label);
-          setSelectedOrigin(fallbackOrigin);
-          setLocationStatus(
-            `GPS reading looked inaccurate (${formatMeters(accuracy)} accuracy), so Khargone current area was used. You can type your exact pickup if needed.`,
-          );
-
-          if (window.L && mapRef.current) {
-            mapRef.current.setView([fallbackOrigin.lat, fallbackOrigin.lng], 14);
-          }
-
+          setLocationStatus(`GPS is unreliable (${formatMeters(accuracy)} accuracy). Enter your pickup or try again.`);
           return;
         }
 
@@ -1313,7 +1243,8 @@ function RoutePlanner({ mode = "planner" }) {
       return;
     }
 
-    const now = Number(position.timestamp || Date.now());
+    const now = Number(position.timestamp);
+    if (!Number.isFinite(now)) return;
     const previousPosition = lastLivePositionRef.current;
     const fallbackSpeed =
       previousPosition && now > previousPosition.time
@@ -1585,7 +1516,9 @@ function RoutePlanner({ mode = "planner" }) {
         selectedDestination?.label === destination ? selectedDestination : geocodeLocation(destination),
       ]);
       const corridorWaypoints = getKhargoneIndoreCorridorWaypoints(origin, destinationPoint);
-      const approvedReports = await readApprovedAccidentReports().catch(() => []);
+      const approvedReports = await readApprovedAccidentReports().catch(() => {
+        throw new Error("Road reports are unavailable. Retry to compare routes.");
+      });
       const directRoutes = await fetchRoutes(origin, destinationPoint, "driving", corridorWaypoints, true);
       const bikeRoute = await fetchBikeRoute(origin, destinationPoint, directRoutes[0], corridorWaypoints);
       const makeCandidate = (route, index, strategy, waypointLabel = "") => {
@@ -1677,7 +1610,6 @@ function RoutePlanner({ mode = "planner" }) {
             routeOptions: options,
             routeSummary: preferred,
             selectedRouteType: preferred.routeType,
-            searchedAt: Date.now(),
           },
         });
       }
@@ -1704,6 +1636,19 @@ function RoutePlanner({ mode = "planner" }) {
       setIsRouteLoading(false);
     }
   }
+
+  const drawInitialRoute = useEffectEvent((summary) => {
+    renderRouteOnMap(summary);
+    startLiveNavigation(summary);
+  });
+
+  useEffect(() => {
+    if (!isRouteView || !isMapReady || !routeSummary || hasRenderedInitialRouteRef.current) return;
+    hasRenderedInitialRouteRef.current = true;
+    drawInitialRoute(routeSummary);
+    const timer = window.setTimeout(() => mapRef.current?.invalidateSize?.(), 80);
+    return () => clearTimeout(timer);
+  }, [isMapReady, isRouteView, routeSummary]);
 
   async function refreshSavedRoutes() {
     const data = await listSavedRoutes({ page: routePage, search: routeSearch });
@@ -1782,56 +1727,7 @@ function RoutePlanner({ mode = "planner" }) {
     }
   }
 
-  if (!isLoggedIn) {
-    return (
-      <main className="motion-page min-h-[calc(100vh-4.75rem)] bg-[#fbfcfa] px-4 py-12 text-[#173a0b] sm:px-6 lg:px-8">
-        <section className="mx-auto grid max-w-6xl overflow-hidden rounded-lg border border-[#d8e5d3] bg-[#e5eedf] shadow-[0_24px_60px_rgba(16,47,0,0.1)] lg:grid-cols-[1fr_0.86fr]">
-          <div className="p-6 sm:p-8 lg:p-10">
-            <span className="mb-6 grid size-12 place-items-center rounded-lg bg-[#9cec6d] text-[#102f00]">
-              <Icon name="lock" className="size-6" strokeWidth={2.4} />
-            </span>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-[#46623d]">
-              Route planning access
-            </p>
-            <h1 className="mt-4 max-w-2xl text-4xl font-black leading-tight tracking-tight text-[#173a0b] sm:text-5xl">
-              Login required to plan routes.
-            </h1>
-            <p className="mt-5 max-w-2xl text-base font-semibold leading-8 text-[#46623d]">
-              Sign in to use your current location and get driving directions between pickup
-              and destination.
-            </p>
-          </div>
-
-          <div className="grid content-center bg-[#fbfcfa] p-6 sm:p-8 lg:p-10">
-            <div className="rounded-lg border border-[#d8e5d3] bg-white p-5 shadow-[0_18px_42px_rgba(16,47,0,0.08)]">
-              <span className="grid size-11 place-items-center rounded-lg bg-[#f1f6f0] text-[#173a0b]">
-                <Icon name="route" className="size-5" strokeWidth={2.4} />
-              </span>
-              <h2 className="mt-5 text-2xl font-black text-[#173a0b]">Continue to RouteRaksha</h2>
-              <p className="mt-2 text-sm font-semibold leading-6 text-[#46623d]">
-                Your account keeps route planning access connected.
-              </p>
-
-              <div className="mt-6 grid gap-3">
-                <Link
-                  to="/login"
-                  className="flex min-h-12 items-center justify-center rounded-full bg-[#173a0b] px-5 text-sm font-black text-white transition hover:bg-[#102f00]"
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/signup"
-                  className="flex min-h-12 items-center justify-center rounded-full border border-[#173a0b] bg-white px-5 text-sm font-black text-[#173a0b] transition hover:bg-[#f1f6f0]"
-                >
-                  Create account
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-    );
-  }
+  if (!isLoggedIn) return <SignInPrompt destination="/plan-route" />;
 
   if (isRouteView && !routeSummary && !routeOptions.length) {
     return (
@@ -1859,21 +1755,7 @@ function RoutePlanner({ mode = "planner" }) {
 
   return (
     <main className="motion-page overflow-x-hidden bg-[#fbfcfa] text-[#113006]">
-      <section className="bg-[#e5eedf] px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-        <div className="mx-auto max-w-7xl min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.24em] text-[#173a0b]">
-            {isRouteView ? "Route View" : "Plan Route"}
-          </p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight tracking-tight text-[#173a0b] sm:text-5xl">
-            {isRouteView ? "Map, safety score, and only the route details you need." : "Select pickup and destination to view the route."}
-          </h1>
-          <p className="mt-4 max-w-2xl text-sm font-semibold leading-7 text-[#46623d] sm:text-base">
-            {isRouteView
-              ? "Use this focused page while checking the route. Extra planning history stays out of the way."
-              : "This uses OpenStreetMap routing and RouteRaksha's Madhya Pradesh blackspot layer."}
-          </p>
-        </div>
-      </section>
+      {isRouteView && <h1 className="sr-only">Route details</h1>}
 
       <section
         className={`mx-auto grid w-full max-w-7xl min-w-0 items-start gap-6 px-4 py-6 sm:px-6 lg:px-8 ${
@@ -1890,9 +1772,9 @@ function RoutePlanner({ mode = "planner" }) {
               <Icon name="route" className="size-5" strokeWidth={2.4} />
             </span>
             <div>
-              <h2 className="text-2xl font-black text-[#173a0b]">Where are you going?</h2>
+              <h1 className="text-3xl font-black">Plan your route</h1>
               <p className="mt-2 text-sm font-semibold leading-6 text-[#46623d]">
-                Type a city, landmark, full address, or use GPS for pickup.
+                Blackspot coverage is concentrated in Madhya Pradesh.
               </p>
             </div>
           </div>
@@ -1907,7 +1789,10 @@ function RoutePlanner({ mode = "planner" }) {
                 <input
                   value={currentLocation}
                   onChange={(event) => {
-                    setCurrentLocation(event.target.value);
+                    const value = event.target.value;
+                    setCurrentLocation(value);
+                    setOriginSuggestions([]);
+                    setIsSearchingOrigin(value.trim().length >= SUGGESTION_MIN_LENGTH && !parseCoordinatePair(value));
                     setSelectedOrigin(null);
                     setActiveSuggestionField("origin");
                   }}
@@ -1935,7 +1820,10 @@ function RoutePlanner({ mode = "planner" }) {
                 <input
                   value={destination}
                   onChange={(event) => {
-                    setDestination(event.target.value);
+                    const value = event.target.value;
+                    setDestination(value);
+                    setDestinationSuggestions([]);
+                    setIsSearchingDestination(value.trim().length >= SUGGESTION_MIN_LENGTH && !parseCoordinatePair(value));
                     setSelectedDestination(null);
                     setActiveSuggestionField("destination");
                   }}
@@ -1969,7 +1857,7 @@ function RoutePlanner({ mode = "planner" }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={useCurrentLocation}
+                onClick={requestCurrentLocation}
                 className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#173a0b] bg-white px-5 text-sm font-black text-[#173a0b] transition hover:bg-[#f1f6f0]"
               >
                 <Icon name="crosshair" className="size-4" />

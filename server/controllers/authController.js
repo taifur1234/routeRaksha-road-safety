@@ -1,3 +1,4 @@
+import { createRemoteJWKSet, jwtVerify, errors } from "jose";
 import User from "../models/User.js";
 import { deleteCloudinaryImage, uploadImageBuffer } from "../services/cloudinaryService.js";
 import { createNotification } from "../services/notificationService.js";
@@ -41,15 +42,7 @@ function clearAuthCookie(res) {
 
 function sendAuthResponse(res, user, { remember = true } = {}) {
   const token = signToken({ id: user._id, email: user.email, role: user.role });
-  const sessionUser = {
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    provider: user.provider,
-    photoURL: user.photoURL,
-    hasPassword: Boolean(user.passwordHash),
-  };
+  const sessionUser = serializeSessionUser(user);
 
   res.cookie(AUTH_COOKIE_NAME, token, authCookieOptions(remember));
   return res.json({ ok: true, user: sessionUser });
@@ -58,6 +51,7 @@ function sendAuthResponse(res, user, { remember = true } = {}) {
 function serializeSessionUser(user) {
   return {
     id: user._id,
+    createdAt: user.createdAt,
     name: user.name,
     email: user.email,
     role: user.role,
@@ -92,15 +86,13 @@ async function sendWelcomeNotification(user) {
 }
 
 async function ensureAdminUser() {
-  const adminEmail = normalizeEmail(process.env.ADMIN_EMAIL || "admin@routeraksha.local");
-  const adminPassword = process.env.ADMIN_PASSWORD || "admin@123";
+  const adminEmail = normalizeEmail(process.env.ADMIN_EMAIL || "");
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) return null;
   const existingAdmin = await User.findOne({ email: adminEmail });
 
   if (existingAdmin) {
-    if (existingAdmin.role !== "admin") {
-      existingAdmin.role = "admin";
-      await existingAdmin.save();
-    }
+    if (existingAdmin.role !== "admin") return null;
     return existingAdmin;
   }
 
@@ -166,8 +158,6 @@ async function login(req, res) {
     return res.status(401).json({ ok: false, message: "Invalid email or password." });
   }
 
-  await ensureAdminUser();
-
   const user = await User.findOne({ email: normalizedEmail });
 
   if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
@@ -177,8 +167,35 @@ async function login(req, res) {
   return sendAuthResponse(res, user, { remember: Boolean(remember) });
 }
 
+const firebaseKeys = createRemoteJWKSet(new URL(
+  "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+));
+
 async function googleLogin(req, res) {
-  const { name, email, photoURL, firebaseUid } = req.body;
+  const project = process.env.FIREBASE_PROJECT_ID || "routeraksha-07";
+  const { idToken } = req.body;
+  if (typeof idToken !== "string" || !idToken || idToken.length > 16384) {
+    return res.status(400).json({ ok: false, message: "Google sign-in token required." });
+  }
+  let claims;
+  try {
+    const result = await jwtVerify(idToken, firebaseKeys, {
+      algorithms: ["RS256"],
+      audience: project,
+      issuer: "https://securetoken.google.com/" + project,
+      requiredClaims: ["exp", "iat", "sub", "auth_time"],
+    });
+    claims = result.payload;
+  } catch (error) {
+    if (!(error instanceof errors.JOSEError) || error instanceof errors.JWKSTimeout) {
+      return res.status(503).json({ ok: false, message: "Google verification unavailable. Try again shortly." });
+    }
+    return res.status(401).json({ ok: false, message: "Google session invalid. Please sign in again." });
+  }
+  if (claims.email_verified !== true || claims.firebase?.sign_in_provider !== "google.com") {
+    return res.status(401).json({ ok: false, message: "Verified Google account required." });
+  }
+  const { name, email, picture: photoURL, sub: firebaseUid } = claims;
   const cleanName = cleanText(name, 60) || "RouteRaksha User";
   const normalizedEmail = normalizeEmail(email);
 
@@ -189,7 +206,9 @@ async function googleLogin(req, res) {
   let user = await User.findOne({ email: normalizedEmail });
 
   if (user) {
-    user.name = cleanName || user.name;
+    if (user.firebaseUid && user.firebaseUid !== firebaseUid) {
+      return res.status(409).json({ ok: false, message: "Account linked to a different Google identity." });
+    }
     user.photoURL = user.photoURL || cleanText(photoURL, 500) || "";
     user.firebaseUid = cleanText(firebaseUid, 160);
     user.provider = user.provider === "local" ? "local" : "google";
@@ -246,7 +265,7 @@ async function updateProfile(req, res) {
     req.user._id,
     { $set: updates },
     { returnDocument: "after", runValidators: true },
-  ).select("name email role provider photoURL passwordHash");
+  ).select("name email role provider photoURL passwordHash createdAt");
 
   if (!updatedUser) {
     return res.status(404).json({ ok: false, message: "User not found." });

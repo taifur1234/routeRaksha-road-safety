@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import SignInPrompt from "../components/SignInPrompt";
+import { useEffect, useRef, useState } from "react";
 import ReputationCard from "../components/ReputationCard";
 import UserAvatar from "../components/UserAvatar";
 import { useAuth } from "../context/AuthContext";
@@ -90,6 +90,11 @@ function validateProfilePhoto(file) {
 }
 
 function ProfilePage() {
+  const { user } = useAuth();
+  return <ProfileDetails key={JSON.stringify([user?.email, user?.name, user?.photoURL])} />;
+}
+
+function ProfileDetails() {
   const { isLoggedIn, refreshProfile, updateProfile, user } = useAuth();
   const photoInputRef = useRef(null);
   const [reputation, setReputation] = useState(null);
@@ -107,19 +112,11 @@ function ProfilePage() {
 
   const isGoogleAccount = user?.provider === "google";
   const accountMethod = isGoogleAccount ? "Google sign-in" : "Email and password";
-  const joinedLabel = useMemo(() => new Date().toLocaleDateString("en-IN", {
+  const joinedLabel = user?.createdAt ? new Date(user.createdAt).toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
-  }), []);
-
-  useEffect(() => {
-    setForm({
-      name: user?.name || "",
-      photoURL: user?.photoURL || "",
-      photoFile: null,
-    });
-  }, [user?.name, user?.photoURL]);
+  }) : "Unavailable";
 
   useEffect(() => () => {
     if (form.photoURL?.startsWith("blob:")) {
@@ -129,7 +126,6 @@ function ProfilePage() {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      setIsLoading(false);
       return;
     }
 
@@ -266,27 +262,7 @@ function ProfilePage() {
     setProfileSuccess("Profile updated successfully.");
   }
 
-  if (!isLoggedIn) {
-    return (
-      <main className="motion-page min-h-[calc(100vh-4.75rem)] bg-[#fbfcfa] px-4 py-10 text-[#173a0b] sm:px-6 lg:px-8">
-        <section className="mx-auto max-w-3xl rounded-lg border border-[#d8e5d3] bg-white p-8 text-center shadow-[0_22px_70px_rgba(16,24,32,0.1)]">
-          <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#101820] text-white">
-            <Icon name="lock" className="size-7" />
-          </span>
-          <h1 className="mt-5 text-4xl font-black tracking-tight text-[#173a0b]">Login required</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm font-semibold leading-7 text-[#46623d]">
-            Sign in to manage your profile, photo, password status, and reporter reputation.
-          </p>
-          <Link
-            to="/login"
-            className="mt-6 inline-flex min-h-12 items-center justify-center rounded-full bg-[#173a0b] px-6 text-sm font-black text-white"
-          >
-            Login to continue
-          </Link>
-        </section>
-      </main>
-    );
-  }
+  if (!isLoggedIn) return <SignInPrompt destination="/profile" />;
 
   return (
     <main className="motion-page min-h-[calc(100vh-4.75rem)] bg-[#fbfcfa] px-4 py-10 text-[#173a0b] sm:px-6 lg:px-8">

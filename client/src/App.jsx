@@ -3,8 +3,9 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import Chatbot from "./components/Chatbot";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Navbar from "./components/Navbar";
+import Footer from "./components/home/Footer";
 import ScrollRevealProvider from "./components/ScrollRevealProvider";
-import { AuthProvider } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthProvider";
 import "./App.css";
 
 const AdminPanel = lazy(() => import("./pages/Admin-panel"));
@@ -34,8 +35,8 @@ function AppShell() {
   return (
     <>
       {!isAdminRoute && !isAuthRoute && <Navbar />}
-      <ErrorBoundary>
-        <Suspense fallback={null}>
+      <ErrorBoundary key={location.pathname}>
+        <Suspense fallback={<p role="status" className="p-10 text-center">Loading...</p>}>
           <ScrollRevealProvider watchKey={location.pathname}>
             <Routes>
               <Route path="/" element={<MainPage />} />
@@ -57,7 +58,12 @@ function AppShell() {
           </ScrollRevealProvider>
         </Suspense>
       </ErrorBoundary>
-      {!isAdminRoute && !isAuthRoute && <Chatbot />}
+      {!isAdminRoute && !isAuthRoute && (
+        <>
+          <Footer />
+          <Chatbot />
+        </>
+      )}
     </>
   );
 }

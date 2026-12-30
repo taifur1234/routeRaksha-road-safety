@@ -39,10 +39,10 @@ async function seedInitialBlackspots() {
     updateOne: {
       filter: { sourceId: blackspot.sourceId },
       update: {
-        $set: toSeedDocument(blackspot),
-        $setOnInsert: { createdAt: new Date() },
+        $setOnInsert: { ...toSeedDocument(blackspot), createdAt: new Date(), updatedAt: new Date() },
       },
       upsert: true,
+      timestamps: false,
     },
   }));
 

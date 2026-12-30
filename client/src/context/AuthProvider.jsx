@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AuthContext } from "./AuthContext";
+import { getReturnPath } from "../utils/returnPath";
 import {
   getRedirectResult,
   signInWithPopup,
@@ -9,11 +11,8 @@ import { API_URL } from "../config/api";
 import { auth, googleProvider, hasFirebaseConfig } from "../config/firebase";
 import { AUTH_INVALID_EVENT, authFetch, clearStoredSession, markAuthValid } from "../utils/session";
 
-const AuthContext = createContext(null);
 const SESSION_KEY = "routeRakshaSession";
 const POPUP_BLOCKED_CODES = new Set([
-  "auth/cancelled-popup-request",
-  "auth/network-request-failed",
   "auth/operation-not-supported-in-this-environment",
   "auth/popup-blocked",
 ]);
@@ -81,7 +80,8 @@ function stripSensitiveSessionFields(user) {
     return null;
   }
 
-  const { token, ...safeUser } = user;
+  const safeUser = { ...user };
+  delete safeUser.token;
   return safeUser;
 }
 
@@ -108,6 +108,7 @@ function updateStoredSession(user) {
 
 function AuthProvider({ children }) {
   const [user, setUser] = useState(() => readSession());
+  const [redirectError, setRedirectError] = useState("");
 
   const requestAuth = useCallback(async function requestAuth(path, body) {
     try {
@@ -127,7 +128,7 @@ function AuthProvider({ children }) {
       return {
         ok: false,
         message:
-          "Server is not reachable. Check the deployed VITE_API_URL or API proxy, then try again.",
+          "Unable to reach the sign-in service. Please try again in a moment.",
       };
     }
   }, []);
@@ -183,10 +184,7 @@ function AuthProvider({ children }) {
 
   const finishGoogleLogin = useCallback(async function finishGoogleLogin(firebaseUser) {
     const backendResult = await requestAuth("google", {
-      firebaseUid: firebaseUser.uid,
-      name: firebaseUser.displayName || "RouteRaksha User",
-      email: firebaseUser.email,
-      photoURL: firebaseUser.photoURL,
+      idToken: await firebaseUser.getIdToken(),
     });
 
     if (!backendResult.ok) {
@@ -212,7 +210,7 @@ function AuthProvider({ children }) {
 
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      return finishGoogleLogin(result.user);
+      return await finishGoogleLogin(result.user);
     } catch (error) {
       if (POPUP_BLOCKED_CODES.has(error.code)) {
         try {
@@ -249,13 +247,17 @@ function AuthProvider({ children }) {
         return finishGoogleLogin(result.user);
       })
       .then((result) => {
-        if (!result?.ok || !isMounted) {
+        if (!result || !isMounted) return;
+        if (!result.ok) {
+          setRedirectError(result.message || "Google sign-in failed. Please try again.");
           return;
         }
 
-        window.location.replace(result.redirectTo || "/");
+        window.location.replace(result.redirectTo || getReturnPath());
       })
-      .catch(() => null);
+      .catch((error) => {
+        if (isMounted) setRedirectError(googleAuthMessage(error));
+      });
 
     return () => {
       isMounted = false;
@@ -324,6 +326,7 @@ function AuthProvider({ children }) {
     () => ({
       user,
       isLoggedIn: Boolean(user),
+      redirectError,
       signup,
       login,
       loginWithGoogle,
@@ -331,20 +334,10 @@ function AuthProvider({ children }) {
       refreshProfile,
       updateProfile,
     }),
-    [login, loginWithGoogle, logout, refreshProfile, signup, updateProfile, user],
+    [login, loginWithGoogle, logout, refreshProfile, signup, updateProfile, user, redirectError],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-
-  return context;
-}
-
-export { AuthProvider, useAuth };
+export { AuthProvider };

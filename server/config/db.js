@@ -1,14 +1,14 @@
 import mongoose from "mongoose";
 
 async function connectDB() {
-  const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/black-spot-ai";
+  const mongoUri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/black-spot-ai";
 
   try {
-    const connection = await mongoose.connect(mongoUri);
-    console.log(`MongoDB connected: ${connection.connection.host}`);
+    await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10000 });
+    console.log("MongoDB connected");
   } catch (error) {
-    console.error(`MongoDB connection failed: ${error.message}`);
-    process.exit(1);
+    console.error("MongoDB unavailable. Check MONGO_URI and database access.");
+    throw error;
   }
 }
 

@@ -20,7 +20,10 @@ import reportRoutes from "./routes/reportRoutes.js";
 import reputationRoutes from "./routes/reputationRoutes.js";
 import routeRoutes from "./routes/routeRoutes.js";
 
-dotenv.config();
+dotenv.config({ quiet: true });
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === "production") {
+  throw new Error("Set JWT_SECRET before starting the production API.");
+}
 
 const app = express();
 const httpServer = createServer(app);
@@ -38,7 +41,15 @@ app.use(cors(corsOptions()));
 app.use(cookieParser());
 app.use(express.json({ limit: "1.5mb" }));
 app.use(requestSanitizer);
-app.use("/api", apiLimiter);
+app.get("/api/health", (req, res) => {
+  const state = getMongoStatus().state;
+  const ok = state === "connected";
+  res.status(ok ? 200 : 503).json({ ok, server: "running", mongodb: { state } });
+});
+app.use("/api", apiLimiter, (req, res, next) => {
+  if (getMongoStatus().state === "connected") return next();
+  res.status(503).json({ ok: false, message: "Database reconnecting. Please try again shortly." });
+});
 app.use("/api/auth", authRoutes);
 app.use("/api/places", placeRoutes);
 app.use("/api/reports", reportRoutes);
@@ -51,14 +62,6 @@ app.use("/api/chat", chatRoutes);
 
 app.get("/", (req, res) => {
   res.send("Server is running");
-});
-
-app.get("/api/health", (req, res) => {
-  res.json({
-    ok: true,
-    server: "running",
-    mongodb: getMongoStatus(),
-  });
 });
 
 app.use("/api", notFoundHandler);
@@ -75,4 +78,7 @@ connectDB().then(async () => {
   httpServer.listen(PORT, () => {
     console.log(`Server started on port ${PORT}`);
   });
+}).catch((error) => {
+  console.error("API startup failed:", error.name, error.code || "");
+  process.exit(1);
 });

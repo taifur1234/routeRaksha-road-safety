@@ -1,6 +1,6 @@
+import SignInPrompt from "../components/SignInPrompt";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Footer from "../components/home/Footer";
 import HomeIcon from "../components/home/HomeIcon";
 import { useAuth } from "../context/AuthContext";
 import { readAccidentReports } from "../utils/reportStore";
@@ -164,7 +164,7 @@ function ReportHistoryPage() {
     return reports
       .filter((report) => report.reporterEmail === user.email)
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  }, [reports, user?.email]);
+  }, [reports, user]);
 
   const stats = useMemo(
     () => ({
@@ -193,61 +193,16 @@ function ReportHistoryPage() {
       });
   }, [sortMode, statusFilter, userReports]);
 
-  if (!isLoggedIn) {
-    return (
-      <main className="motion-page min-h-[calc(100vh-4.75rem)] bg-[#fbfcfa] px-4 py-12 text-[#173a0b] sm:px-6 lg:px-8">
-        <section className="mx-auto grid max-w-5xl overflow-hidden rounded-lg border border-[#d8e5d3] bg-[#e5eedf] shadow-[0_24px_60px_rgba(16,47,0,0.1)] lg:grid-cols-[1fr_0.78fr]">
-          <div className="p-6 sm:p-8 lg:p-10">
-            <span className="mb-6 grid size-12 place-items-center rounded-lg bg-[#9cec6d] text-[#102f00]">
-              <Icon name="lock" className="size-6" strokeWidth={2.4} />
-            </span>
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-[#46623d]">
-              Report history access
-            </p>
-            <h1 className="mt-4 text-4xl font-black leading-tight tracking-tight text-[#173a0b] sm:text-5xl">
-              Login required to view your report history.
-            </h1>
-            <p className="mt-5 max-w-2xl text-base font-semibold leading-8 text-[#46623d]">
-              Your accident reports are linked to your account, so sign in to track status and
-              review submitted locations.
-            </p>
-          </div>
-
-          <div className="grid content-center bg-[#fbfcfa] p-6 sm:p-8 lg:p-10">
-            <Link
-              to="/login"
-              className="flex min-h-12 items-center justify-center rounded-full bg-[#173a0b] px-5 text-sm font-black text-white transition hover:bg-[#102f00]"
-            >
-              Login
-            </Link>
-            <Link
-              to="/signup"
-              className="mt-3 flex min-h-12 items-center justify-center rounded-full border border-[#173a0b] bg-white px-5 text-sm font-black text-[#173a0b] transition hover:bg-[#f1f6f0]"
-            >
-              Create account
-            </Link>
-          </div>
-        </section>
-      </main>
-    );
-  }
+  if (!isLoggedIn) return <SignInPrompt destination="/report-history" />;
 
   return (
     <main className="motion-page bg-[#fbfcfa] text-[#173a0b]">
-      <section className="bg-[#e5eedf] px-4 py-14 sm:px-6 lg:px-8">
+      <section className="bg-[#e5eedf] px-4 py-7 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="grid gap-8 lg:grid-cols-[1fr_0.85fr] lg:items-end">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#46623d]">
-                User dashboard
-              </p>
-              <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight tracking-tight text-[#173a0b] sm:text-5xl lg:text-6xl">
-                Your report history
-              </h1>
-              <p className="mt-5 max-w-2xl text-base font-semibold leading-8 text-[#46623d]">
-                Track every accident report you submitted, from admin review to approved
-                blackspot data.
-              </p>
+              <h1 className="text-3xl font-black">Report history</h1>
+              <Link className="action mt-4" to="/report-accident">New report</Link>
             </div>
 
             <div className="rounded-lg border border-[#d8e5d3] bg-[#fbfcfa] p-5 shadow-[0_18px_42px_rgba(16,47,0,0.08)]">
@@ -260,7 +215,7 @@ function ReportHistoryPage() {
                   <p className="truncate text-xs font-semibold text-[#46623d]">{user?.email}</p>
                 </div>
               </div>
-              <div className="mt-5 grid grid-cols-4 overflow-hidden rounded-lg border border-[#d8e5d3]">
+              <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 overflow-hidden rounded-lg border border-[#d8e5d3]">
                 {[
                   ["Total", stats.total],
                   ["Pending", stats.pending],
@@ -280,7 +235,7 @@ function ReportHistoryPage() {
         </div>
       </section>
 
-      <section className="px-4 py-14 sm:px-6 lg:px-8">
+      <section className="px-4 py-7 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           {loadError && (
             <p className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-black text-red-700">
@@ -298,7 +253,7 @@ function ReportHistoryPage() {
                       <p className="text-xs font-black uppercase tracking-[0.18em] text-[#46623d]">
                         Filters
                       </p>
-                      <h2 className="mt-2 text-2xl font-black text-[#173a0b]">Timeline controls</h2>
+                      <h2 className="mt-2 text-2xl font-black text-[#173a0b]">Filter reports</h2>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <select
@@ -480,7 +435,6 @@ function ReportHistoryPage() {
         </div>
       </section>
 
-      <Footer />
     </main>
   );
 }

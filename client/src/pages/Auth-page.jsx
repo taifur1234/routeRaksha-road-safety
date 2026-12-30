@@ -1,3 +1,4 @@
+import { getReturnPath } from "../utils/returnPath";
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
@@ -91,7 +92,7 @@ function Icon({ name, className = "size-5", strokeWidth = 2 }) {
 function AuthPage({ mode }) {
   const isSignup = mode === "signup";
   const navigate = useNavigate();
-  const { login, signup, loginWithGoogle } = useAuth();
+  const { login, signup, loginWithGoogle, redirectError } = useAuth();
   const [form, setForm] = useState(() => {
     const rememberedLogin = !isSignup ? readRememberedLogin() : null;
 
@@ -102,7 +103,8 @@ function AuthPage({ mode }) {
       remember: false,
     };
   });
-  const [error, setError] = useState("");
+  const [formError, setError] = useState(null);
+  const error = formError ?? redirectError;
   const [showPassword, setShowPassword] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -140,7 +142,7 @@ function AuthPage({ mode }) {
       writeRememberedLogin(form);
     }
 
-    navigate(result.redirectTo || "/");
+    navigate(result.redirectTo || getReturnPath(), { replace: true });
   }
 
   async function handleGoogleLogin() {
@@ -160,7 +162,7 @@ function AuthPage({ mode }) {
       return;
     }
 
-    navigate(result.redirectTo || "/");
+    navigate(result.redirectTo || getReturnPath(), { replace: true });
   }
 
   return (
@@ -182,9 +184,7 @@ function AuthPage({ mode }) {
           />
           <div className="absolute inset-0 bg-gradient-to-br from-[#101820]/92 via-[#12382f]/86 to-[#101820]/78" />
           <Link to="/" className="relative z-10 flex w-fit items-center gap-2 text-xl font-black tracking-tight">
-            <span className="grid size-9 place-items-center rounded-xl bg-[#9cec6d] text-[#103000]">
-              <Icon name="shield" className="size-5" strokeWidth={2.4} />
-            </span>
+            <img className="brand-mark" src="/favicon.svg" width="40" height="40" alt="" />
             RouteRaksha
           </Link>
 
@@ -204,30 +204,28 @@ function AuthPage({ mode }) {
           </div>
         </aside>
 
-        <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#f5fbf3] px-4 py-4 sm:px-6 lg:px-12 lg:py-5">
-          <div className="mx-auto flex min-h-0 w-full max-w-[36rem] flex-1 flex-col justify-center py-1 sm:py-2">
+        <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-white px-4 py-4 sm:px-6 lg:px-12 lg:py-5">
+          <div className="mx-auto flex shrink-0 w-full max-w-[36rem] flex-1 flex-col justify-center py-1 sm:py-2">
             <Link
               to="/"
               className="auth-logo mx-auto mb-5 flex w-fit items-center gap-2 text-xl font-black tracking-tight text-[#173a0b] sm:mb-6 sm:text-2xl lg:mb-7 lg:text-3xl"
             >
-              <span className="grid size-8 place-items-center rounded-xl bg-[#9cec6d] sm:size-9 lg:size-10">
-                <Icon name="shield" className="size-5 sm:size-6" strokeWidth={2.4} />
-              </span>
+              <img className="brand-mark" src="/favicon.svg" width="46" height="46" alt="" />
               RouteRaksha
             </Link>
 
             <form
               onSubmit={handleSubmit}
-              className="auth-form mx-auto w-full max-w-[30rem] rounded-[1.4rem] border border-[#cfe4d2] bg-white/95 p-5 shadow-[0_28px_80px_rgba(8,32,21,0.12)] backdrop-blur sm:p-7"
+              className="auth-form mx-auto w-full max-w-[30rem] bg-white p-5 shadow-[0_28px_80px_rgba(8,32,21,0.12)] backdrop-blur sm:p-7"
             >
               <div className="text-center">
                 <h2 className="auth-heading text-2xl font-black tracking-tight text-black sm:text-3xl lg:text-4xl">
-                  {isSignup ? "Create account." : "Welcome back."}
+                  {isSignup ? "Create account" : "Welcome back"}
                 </h2>
                 <p className="auth-switch mt-2 text-sm font-semibold text-neutral-600 sm:text-base lg:text-lg">
-                  {isSignup ? "Already protected?" : "New to RouteRaksha?"}{" "}
+                  {isSignup ? "Already have an account?" : "New to RouteRaksha?"}{" "}
                   <Link
-                    to={isSignup ? "/login" : "/signup"}
+                    to={(isSignup ? "/login" : "/signup") + window.location.search}
                     className="font-black text-[#173a0b] underline decoration-[#9cec6d] decoration-4 underline-offset-4"
                   >
                     {isSignup ? "Log in" : "Sign up"}
@@ -287,7 +285,7 @@ function AuthPage({ mode }) {
               </div>
 
               {error && (
-                <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 sm:mt-4">
+                <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 sm:mt-4">
                   {error}
                 </p>
               )}
@@ -295,7 +293,7 @@ function AuthPage({ mode }) {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="auth-primary-button mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#9cec6d] px-5 text-base font-black text-[#102f00] shadow-[0_16px_30px_rgba(45,92,16,0.16)] sm:mt-5 sm:min-h-[3.25rem] lg:mt-6 lg:min-h-14 lg:text-lg"
+                className="auth-primary-button mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#9cec6d] px-5 text-base font-black text-white shadow-[0_16px_30px_rgba(45,92,16,0.16)] sm:mt-5 sm:min-h-[3.25rem] lg:mt-6 lg:min-h-14 lg:text-lg"
               >
                 {isSubmitting ? "Please wait..." : isSignup ? "Create account" : "Log in"}
               </button>

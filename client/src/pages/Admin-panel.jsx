@@ -307,12 +307,12 @@ function DonutChart({ title, helper, data }) {
   const circ = 2 * Math.PI * R;
 
   // build segments
-  let offset = 0;
-  const segments = data.map((d) => {
+  const segments = data.map((d, index) => {
+    const preceding = data.slice(0, index).reduce((sum, item) => sum + item.value, 0);
+    const offset = total ? preceding / total * circ : 0;
     const pct = total ? d.value / total : 0;
     const dash = pct * circ;
     const seg = { ...d, dash, gap: circ - dash, offset, pct };
-    offset += dash;
     return seg;
   });
 
@@ -1007,7 +1007,8 @@ function AdminPanel() {
 
   useEffect(() => {
     if (isLoggedIn && isAdmin) {
-      loadReports({ silent: true });
+      const timer = setTimeout(() => loadReports({ silent: true }), 200);
+      return () => clearTimeout(timer);
     }
   }, [isLoggedIn, isAdmin, loadReports]);
 
@@ -1026,7 +1027,8 @@ function AdminPanel() {
       return;
     }
 
-    loadContactMessages({ silent: true });
+    const timer = setTimeout(() => loadContactMessages({ silent: true }), 200);
+    return () => clearTimeout(timer);
   }, [activeView, isAdmin, isLoggedIn, loadContactMessages]);
 
   async function handleReview(id, status) {
@@ -1153,9 +1155,7 @@ function AdminPanel() {
 
             {/* logo */}
             <div className="flex items-center gap-3 px-1 pb-3 border-b border-white/10">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-500 text-white shrink-0">
-                <Icon name="shield" size={18} />
-              </span>
+              <img src="/favicon.svg" width="38" height="38" alt="" />
               <div>
                 <p className="text-sm font-extrabold tracking-tight">RouteRaksha</p>
                 <p className="text-[10px] font-semibold text-slate-400">Admin Panel</p>

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import SignInPrompt from "../components/SignInPrompt";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useNotificationUpdates } from "../utils/useNotificationUpdates";
 import {
   deleteNotification,
   listNotifications,
@@ -28,29 +29,45 @@ function NotificationsPage() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
-  async function loadNotifications() {
+  const requestId = useRef(0);
+  const loadNotifications = useCallback(async (background = false) => {
+    const id = ++requestId.current;
     if (!isLoggedIn) {
       setIsLoading(false);
       return;
     }
 
-    setIsLoading(true);
+    if (!background) setIsLoading(true);
 
     try {
       const data = await listNotifications({ page, type, read, search });
+      if (id !== requestId.current) return;
+      const lastPage = data.pagination?.pages || 1;
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
       setNotifications(data.notifications || []);
       setPagination(data.pagination || null);
       setError("");
     } catch (err) {
+      if (id !== requestId.current) return;
       setError(err.message || "Could not load notifications.");
     } finally {
-      setIsLoading(false);
+      if (id === requestId.current) setIsLoading(false);
     }
-  }
+  }, [isLoggedIn, page, type, read, search]);
+
+  useNotificationUpdates(() => loadNotifications(true));
 
   useEffect(() => {
-    loadNotifications();
-  }, [isLoggedIn, page, type, read, search]);
+    const invalidate = () => { requestId.current++; };
+    const timer = setTimeout(loadNotifications, 180);
+    return () => {
+      clearTimeout(timer);
+      invalidate();
+    };
+  }, [loadNotifications]);
 
   async function handleRead(id) {
     if (!isLoggedIn) return;
@@ -70,24 +87,7 @@ function NotificationsPage() {
     loadNotifications();
   }
 
-  if (!isLoggedIn) {
-    return (
-      <main className="motion-page min-h-[calc(100vh-4.75rem)] bg-[#fbfcfa] px-4 py-10 text-[#173a0b] sm:px-6 lg:px-8">
-        <section className="mx-auto max-w-3xl rounded-lg border border-[#d8e5d3] bg-white p-6 text-center shadow-[0_22px_55px_rgba(16,47,0,0.1)]">
-          <h1 className="text-3xl font-black">Login required</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm font-semibold leading-7 text-[#46623d]">
-            Sign in to view your RouteRaksha notifications.
-          </p>
-          <Link
-            to="/login"
-            className="mt-6 inline-flex min-h-12 items-center justify-center rounded-full bg-[#173a0b] px-6 text-sm font-black text-white"
-          >
-            Login
-          </Link>
-        </section>
-      </main>
-    );
-  }
+  if (!isLoggedIn) return <SignInPrompt destination="/notifications" />;
 
   return (
     <main className="motion-page min-h-[calc(100vh-4.75rem)] bg-[#fbfcfa] px-4 py-10 text-[#173a0b] sm:px-6 lg:px-8">
